@@ -6,7 +6,7 @@ final class SnippetEngine: ObservableObject {
 
     @Published var snippets: [Snippet] = []
 
-    private var eventTap: CFMachPort?
+    fileprivate var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var keyBuffer: String = ""
     private let maxBufferLength = 100
@@ -109,6 +109,17 @@ private func snippetEventCallback(
     event: CGEvent,
     userInfo: UnsafeMutableRawPointer?
 ) -> Unmanaged<CGEvent>? {
+    // 当系统因超时禁用 event tap 时，重新启用
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        if let userInfo = userInfo {
+            let engine = Unmanaged<SnippetEngine>.fromOpaque(userInfo).takeUnretainedValue()
+            if let tap = engine.eventTap {
+                CGEvent.tapEnable(tap: tap, enable: true)
+            }
+        }
+        return Unmanaged.passRetained(event)
+    }
+
     guard type == .keyDown else {
         return Unmanaged.passRetained(event)
     }
